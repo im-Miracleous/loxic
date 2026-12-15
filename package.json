@@ -1,6 +1,16 @@
 {
+  "name": "loxic-agent-office",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
   "dependencies": {
     "animejs": "^5.0.1",
+    "lil-gui": "^0.21.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

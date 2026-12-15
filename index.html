@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LOXIC.AI — Agent Office</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <canvas id="webgl"></canvas>
+
+    <div id="loading-screen" class="loading-screen">
+      <div class="loading-card">
+        <div class="loading-brand">
+          <span class="brand-mark"></span>
+          <span class="brand-title">LOXIC.AI</span>
+          <span class="brand-sub">AGENT OFFICE</span>
+        </div>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+        <div id="loading-status" class="loading-status">Initializing 3D Workspace...</div>
+      </div>
+    </div>
+
+    <div id="ui-layer" class="ui-layer">
+      <header class="top-bar glass-panel">
+        <div class="top-bar-left">
+          <div class="brand-cluster">
+            <span class="brand-mark"></span>
+            <span class="brand-name">Agent Office</span>
+          </div>
+          <div class="workspace-pill">
+            <span class="workspace-dot"></span>
+            <span>M-Tech AI &bull; Maranatha</span>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Workspace sections">
+          <button class="nav-tab active" data-tab="office">Office</button>
+          <button class="nav-tab" data-tab="tasks">
+            Tasks <span id="tasks-count" class="tab-badge">12</span>
+          </button>
+          <button class="nav-tab" data-tab="calendar">Calendar</button>
+          <button class="nav-tab" data-tab="memory">Shared Memory</button>
+        </nav>
+
+        <div class="top-bar-right">
+          <form id="agent-prompt-form" class="prompt-box">
+            <span class="prompt-icon" aria-hidden="true">&#x2315;</span>
+            <input
+              id="agent-prompt-input"
+              type="text"
+              placeholder="Ask any agent... (Enter to dispatch)"
+              autocomplete="off"
+            />
+          </form>
+          <button id="btn-run-demo" class="status-pill" title="Simulate multi-agent workflow">
+            <span class="status-pulse"></span>
+            <span id="agents-status-text">6 Agents &bull; 6 running</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="floating-labels" class="floating-labels"></div>
+
+      <aside id="activity-feed" class="activity-feed" aria-label="Live activity feed"></aside>
+
+      <section id="agent-inspector" class="agent-inspector glass-panel hidden" aria-live="polite">
+        <div class="inspector-header">
+          <div class="inspector-title-group">
+            <span id="inspector-dot" class="inspector-dot"></span>
+            <div>
+              <h2 id="inspector-name" class="inspector-name">Orchestrator</h2>
+              <p id="inspector-role" class="inspector-role">Manager Agent</p>
+            </div>
+          </div>
+          <button id="btn-close-inspector" class="icon-btn" title="Close & Reset View">&times;</button>
+        </div>
+        <p id="inspector-desc" class="inspector-desc"></p>
+        <div class="inspector-meta">
+          <span id="inspector-route" class="meta-chip">Cloud / Hybrid LLM</span>
+          <span id="inspector-state" class="meta-chip status-chip">Running</span>
+        </div>
+        <div class="inspector-actions">
+          <button id="btn-simulate-agent" class="action-btn primary">Simulate Dispatch</button>
+          <button id="btn-reset-camera" class="action-btn">Overview</button>
+        </div>
+      </section>
+
+      <footer class="bottom-bar">
+        <div class="runs-on-bar glass-panel">
+          <span class="runs-on-label">RUNS ON</span>
+          <span class="tech-chip">OpenVINO</span>
+          <span class="tech-chip">Ollama</span>
+          <span class="tech-chip">Claude</span>
+          <span class="tech-chip">Gemini</span>
+          <span class="tech-chip accent">Local-First</span>
+        </div>
+
+        <div class="minimap-panel glass-panel">
+          <div class="minimap-header">
+            <span class="minimap-title">MAP</span>
+            <span id="zoom-percent" class="minimap-zoom">100%</span>
+          </div>
+          <div id="minimap-canvas" class="minimap-canvas"></div>
+          <div class="minimap-controls">
+            <button id="btn-mode-toggle" class="ctrl-btn mode-btn" title="Toggle Left-Drag Orbit / Pan">
+              Orbit
+            </button>
+            <button id="btn-zoom-out" class="ctrl-btn" title="Zoom Out">&minus;</button>
+            <button id="btn-zoom-in" class="ctrl-btn" title="Zoom In">+</button>
+            <button id="btn-view-reset" class="ctrl-btn" title="Reset View (R)">&#x21BA;</button>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
