@@ -7,12 +7,13 @@ import Debug from './Utils/Debug.js'
 import Camera from './Camera.js'
 import Renderer from './Renderer.js'
 import World from './World/World.js'
+import SceneModeController from './SceneModeController.js'
 
 const ASSET_SOURCES = [
   {
     name: 'loxicOffice',
     type: 'gltfModel',
-    path: './models/loxic_office.glb',
+    path: `${import.meta.env.BASE_URL}models/loxic_office.glb`,
   },
 ]
 
@@ -42,6 +43,7 @@ export default class Experience extends EventEmitter {
     this.camera = new Camera(this)
     this.renderer = new Renderer(this)
     this.world = new World(this)
+    this.sceneMode = new SceneModeController(this)
 
     this.sizes.on('resize', () => this._resize())
     this.time.on('tick', () => this._update())
@@ -56,11 +58,13 @@ export default class Experience extends EventEmitter {
   _update() {
     this.camera.update(this.time.delta)
     this.world.update(this.time.delta, this.time.elapsed)
+    this.sceneMode.update(this.time.delta, this.time.elapsed)
     this.renderer.update()
     this.trigger('tick', this.time.delta, this.time.elapsed)
   }
 
   destroy() {
+    this.sceneMode.destroy()
     this.world.destroy()
     this.camera.destroy()
     this.renderer.destroy()

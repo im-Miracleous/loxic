@@ -1,5 +1,8 @@
-import { animate } from 'animejs'
+import { animate, spring } from 'animejs'
 import { ROOM_CONFIGS, BRAIN_CONFIG, INITIAL_ACTIVITIES } from './officeConfig.js'
+import TasksView from './views/TasksView.js'
+import CalendarView from './views/CalendarView.js'
+import MemoryView from './views/MemoryView.js'
 
 const ROOM_ICONS = {
   Orchestrator: '⚙',
@@ -16,8 +19,10 @@ const ROOM_ICONS = {
  * live activity feed, agent inspector, interactive minimap, and prompt dispatch.
  */
 export default class UIManager {
-  constructor(experience) {
+  constructor(experience, router, store) {
     this.experience = experience
+    this.router = router
+    this.store = store
     this.world = experience.world
     this.camera = experience.camera
     this.resources = experience.resources
@@ -26,9 +31,15 @@ export default class UIManager {
     this.labelElements = new Map()
     this.minimapDots = new Map()
     this._agentStates = new Map()
-    this.taskCount = 12
+    this.activeRoute = null
     this._selectedId = null
     this._lastZoomText = ''
+
+    this.views = {
+      tasks: new TasksView(experience, store),
+      calendar: new CalendarView(experience, store),
+      memory: new MemoryView(experience, store),
+    }
 
     this._cacheDOM()
     this._buildFloatingLabels()
@@ -36,6 +47,14 @@ export default class UIManager {
     this._seedInitialFeed()
     this._bindControls()
     this._bindExperienceEvents()
+    this._syncTasksBadge(false)
+
+    this.store.on('tasks', () => this._syncTasksBadge(true))
+    this.router.on('change', (route) => this._setRoute(route))
+    this.sizes.on('resize', () => this._positionNavPill(false))
+
+    this._setRoute(this.router.current, false)
+    requestAnimationFrame(() => this._positionNavPill(false))
   }
 
   _cacheDOM() {
@@ -52,6 +71,10 @@ export default class UIManager {
     this.elInspectorRoute = document.getElementById('inspector-route')
     this.elInspectorState = document.getElementById('inspector-state')
     this.elTasksCount = document.getElementById('tasks-count')
+    this.elNavTabs = document.querySelector('.nav-tabs')
+    this.elNavPill = document.getElementById('nav-active-pill')
+    this.elPageStage = document.getElementById('page-stage')
+    this.elOfficeOnly = Array.from(document.querySelectorAll('[data-office-only]'))
     this.elPromptForm = document.getElementById('agent-prompt-form')
     this.elPromptInput = document.getElementById('agent-prompt-input')
     this.elBtnRunDemo = document.getElementById('btn-run-demo')
@@ -144,19 +167,29 @@ export default class UIManager {
     this.elPromptForm.addEventListener('submit', (event) => {
       event.preventDefault()
       const query = this.elPromptInput.value.trim()
+      const title = query || 'Multi-Agent Project Sync'
+      this.store.addTask({
+        title,
+        description: `Prompt dispatched from top bar: "${title}"`,
+        agentId: 'Orchestrator',
+        status: 'in_progress',
+        priority: 'high',
+      })
       if (this.world.dataFlow) {
-        this.taskCount += 1
-        this.elTasksCount.textContent = String(this.taskCount)
-        this.world.dataFlow.runWorkflow(query || 'Multi-Agent Project Sync')
+        this.world.dataFlow.runWorkflow(title)
       }
       this.elPromptInput.value = ''
       this.elPromptInput.blur()
     })
 
     this.elBtnRunDemo.addEventListener('click', () => {
+      this.store.addTask({
+        title: 'Campaign Project Launch',
+        description: 'Full multi-agent workflow triggered from status pill.',
+        agentId: 'Orchestrator',
+        status: 'in_progress',
+      })
       if (this.world.dataFlow) {
-        this.taskCount += 1
-        this.elTasksCount.textContent = String(this.taskCount)
         this.world.dataFlow.runWorkflow('Campaign Project Launch')
       }
     })
@@ -184,20 +217,69 @@ export default class UIManager {
 
     document.querySelectorAll('.nav-tab').forEach((tabBtn) => {
       tabBtn.addEventListener('click', () => {
-        document.querySelectorAll('.nav-tab').forEach((b) => b.classList.remove('active'))
-        tabBtn.classList.add('active')
         const target = tabBtn.dataset.tab
-        if (target === 'memory') {
-          this.world.selectRoom('Brain')
-        } else if (target === 'office') {
-          this.world.selectRoom(null)
-        } else if (target === 'tasks' && this.world.dataFlow) {
-          this.world.dataFlow.runWorkflow('Active Tasks Dispatch')
-        } else if (target === 'calendar') {
-          this.world.selectRoom('Social')
-        }
+        this.router.navigate(target)
       })
     })
+  }
+
+  _syncTasksBadge(pop = true) {
+    const count = this.store.getActiveTaskCount()
+    this.elTasksCount.textContent = String(count)
+    if (pop) {
+      animate(this.elTasksCount, {
+        scale: [1.35, 1],
+        duration: 340,
+        ease: spring({ stiffness: 420, damping: 20 }),
+      })
+    }
+  }
+
+  _positionNavPill(useAnimation = true) {
+    const activeBtn = this.elNavTabs?.querySelector('.nav-tab.active')
+    if (!activeBtn || !this.elNavPill) return
+    const x = activeBtn.offsetLeft
+    const w = activeBtn.offsetWidth
+    if (!useAnimation) {
+      this.elNavPill.style.width = `${w}px`
+      this.elNavPill.style.transform = `translateX(${x}px)`
+      return
+    }
+    animate(this.elNavPill, {
+      translateX: x,
+      width: w,
+      duration: 420,
+      ease: spring({ stiffness: 320, damping: 26 }),
+    })
+  }
+
+  _setRoute(route, animatePill = true) {
+    if (this.activeRoute === route) return
+    if (this.activeRoute && this.views[this.activeRoute]) {
+      this.views[this.activeRoute].unmount()
+    }
+    document.getElementById('modal-root').innerHTML = ''
+    this.activeRoute = route
+
+    document.querySelectorAll('.nav-tab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === route)
+    })
+    this._positionNavPill(animatePill)
+
+    const isOffice = route === 'office'
+    for (const el of this.elOfficeOnly) {
+      el.classList.toggle('route-hidden', !isOffice)
+    }
+
+    if (isOffice) {
+      this.elPageStage.innerHTML = ''
+      this.elPageStage.classList.remove('is-active')
+    } else {
+      this.elPageStage.classList.add('is-active')
+      this.views[route]?.mount(this.elPageStage)
+    }
+
+    this.experience.sceneMode.setMode(route)
   }
 
   _bindExperienceEvents() {
@@ -345,6 +427,7 @@ export default class UIManager {
   }
 
   _syncProjectionAndHUD() {
+    if (this.activeRoute !== 'office') return
     const cam = this.camera.instance
     const w = this.sizes.width
     const h = this.sizes.height

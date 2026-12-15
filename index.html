@@ -42,6 +42,7 @@
         </div>
 
         <nav class="nav-tabs" aria-label="Workspace sections">
+          <span id="nav-active-pill" class="nav-active-pill" aria-hidden="true"></span>
           <button class="nav-tab active" data-tab="office">Office</button>
           <button class="nav-tab" data-tab="tasks">
             Tasks <span id="tasks-count" class="tab-badge">12</span>
@@ -67,11 +68,11 @@
         </div>
       </header>
 
-      <div id="floating-labels" class="floating-labels"></div>
+      <div id="floating-labels" class="floating-labels" data-office-only></div>
 
-      <aside id="activity-feed" class="activity-feed" aria-label="Live activity feed"></aside>
+      <aside id="activity-feed" class="activity-feed" aria-label="Live activity feed" data-office-only></aside>
 
-      <section id="agent-inspector" class="agent-inspector glass-panel hidden" aria-live="polite">
+      <section id="agent-inspector" class="agent-inspector glass-panel hidden" aria-live="polite" data-office-only>
         <div class="inspector-header">
           <div class="inspector-title-group">
             <span id="inspector-dot" class="inspector-dot"></span>
@@ -93,7 +94,9 @@
         </div>
       </section>
 
-      <footer class="bottom-bar">
+      <main id="page-stage" class="page-stage"></main>
+
+      <footer class="bottom-bar" data-office-only>
         <div class="runs-on-bar glass-panel">
           <span class="runs-on-label">RUNS ON</span>
           <span class="tech-chip">OpenVINO</span>
@@ -120,6 +123,8 @@
         </div>
       </footer>
     </div>
+
+    <div id="modal-root" class="modal-root"></div>
 
     <script type="module" src="/src/main.js"></script>
   </body>
