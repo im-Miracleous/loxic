@@ -25,6 +25,7 @@ export default class UIManager {
 
     this.labelElements = new Map()
     this.minimapDots = new Map()
+    this._agentStates = new Map()
     this.taskCount = 12
     this._selectedId = null
     this._lastZoomText = ''
@@ -240,6 +241,7 @@ export default class UIManager {
     })
 
     this.world.on('activity', (item) => this.pushActivity(item, true))
+    this.world.on('agentState', ({ roomId, state }) => this._onAgentState(roomId, state))
 
     this.camera.on('modeChange', (mode) => this._updateModeButton(mode))
 
@@ -268,7 +270,12 @@ export default class UIManager {
     this.elInspectorRole.textContent = cfg.role
     this.elInspectorDesc.textContent = cfg.description
     this.elInspectorRoute.textContent = cfg.route
-    this.elInspectorState.textContent = cfg.status
+    const isWorking = this._agentStates.get(cfg.id) === 'working'
+    this.elInspectorState.textContent = cfg.avatar
+      ? isWorking
+        ? cfg.avatar.workingAction
+        : cfg.avatar.idleAction
+      : cfg.status
     this.elBtnSimulateAgent.textContent =
       cfg.id === 'Brain' ? 'Run Full Workflow' : `Dispatch ${cfg.name}`
 
@@ -279,6 +286,32 @@ export default class UIManager {
       duration: 280,
       ease: 'outExpo',
     })
+  }
+
+  _onAgentState(roomId, state) {
+    this._agentStates.set(roomId, state)
+    const isWorking = state === 'working'
+    const cfg = ROOM_CONFIGS.find((r) => r.id === roomId)
+
+    const label = this.labelElements.get(roomId)
+    if (label) {
+      label.classList.toggle('is-working', isWorking)
+      const sub = label.querySelector('.badge-sub')
+      if (sub && cfg) {
+        sub.textContent = isWorking && cfg.avatar
+          ? `${cfg.avatar.workingAction} • Active`
+          : `${cfg.role} • ${cfg.status}`
+      }
+    }
+
+    const dot = this.minimapDots.get(roomId)
+    if (dot) {
+      dot.classList.toggle('is-working', isWorking)
+    }
+
+    if (this._selectedId === roomId && cfg && cfg.avatar) {
+      this.elInspectorState.textContent = isWorking ? cfg.avatar.workingAction : cfg.avatar.idleAction
+    }
   }
 
   pushActivity({ agentId, title, message, color = '#00f0ff', time = 'now' }, animateEntry = true) {

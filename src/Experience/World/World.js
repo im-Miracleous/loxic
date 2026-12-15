@@ -60,9 +60,60 @@ export default class World extends EventEmitter {
 
     this.dataFlow = new DataFlow(this.experience, this.modelRoot, this.brainHub, this.rooms)
     this.dataFlow.on('activity', (event) => this.trigger('activity', event))
+    this.dataFlow.on('agentState', (event) => this.trigger('agentState', event))
 
+    this._setupAvatarDebug()
     this._bindPointerEvents()
     this.trigger('ready')
+  }
+
+  _setupAvatarDebug() {
+    if (!this.experience.debug) return
+    const folder = this.experience.debug.addFolder('Chibi Avatars')
+    const state = { speed: 1.0 }
+    folder
+      .add(state, 'speed', 0.2, 2.5, 0.05)
+      .name('Animation Speed')
+      .onChange((val) => {
+        for (const room of this.rooms.values()) room.setAvatarSpeed(val)
+      })
+    folder
+      .add(
+        {
+          triggerAll: () => {
+            for (const room of this.rooms.values()) room.setAgentState('working')
+            setTimeout(() => {
+              for (const room of this.rooms.values()) room.setAgentState('idle')
+            }, 3000)
+          },
+        },
+        'triggerAll'
+      )
+      .name('Trigger All Working (3s)')
+    folder
+      .add(
+        {
+          celebrate: () => {
+            for (const room of this.rooms.values()) room.triggerCelebration(1.8)
+          },
+        },
+        'celebrate'
+      )
+      .name('Trigger Team Celebrate')
+
+    for (const cfg of ROOM_CONFIGS) {
+      folder
+        .add(
+          {
+            test: () => {
+              if (this.dataFlow) this.dataFlow.dispatchSingleAgent(cfg.id)
+            },
+          },
+          'test'
+        )
+        .name(`Test ${cfg.name}`)
+    }
+    folder.close()
   }
 
   _configureGround(root) {
@@ -173,6 +224,9 @@ export default class World extends EventEmitter {
 
   update(delta, elapsed) {
     if (this.brainHub) this.brainHub.update(delta, elapsed)
+    for (const room of this.rooms.values()) {
+      room.update(delta, elapsed)
+    }
     if (this.dataFlow) this.dataFlow.update(delta)
   }
 

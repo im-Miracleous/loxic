@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { animate } from 'animejs'
+import RoomAvatar, { PassiveWorkerAvatar } from './RoomAvatar.js'
 
 /**
  * Encapsulates an individual isometric agent room with Anime.js hover elevation,
@@ -30,6 +31,14 @@ export default class OfficeRoom {
     this._setupHitbox()
     this._setupMaterials()
     this._setupShadows()
+    this._setupAvatars()
+  }
+
+  _setupAvatars() {
+    this.avatar = this.config.avatar ? new RoomAvatar(this.root, this.config) : null
+    this.passiveAvatars = (this.config.passiveWorkers || []).map(
+      (npcCfg) => new PassiveWorkerAvatar(this.root, this.config, npcCfg)
+    )
   }
 
   _setupHitbox() {
@@ -91,13 +100,41 @@ export default class OfficeRoom {
   setHovered(hovered) {
     if (this.isHovered === hovered) return
     this.isHovered = hovered
+    if (this.avatar) this.avatar.setHovered(hovered)
     this._animateState()
   }
 
   setSelected(selected) {
     if (this.isSelected === selected) return
     this.isSelected = selected
+    if (this.avatar) this.avatar.setSelected(selected)
     this._animateState()
+  }
+
+  setAgentState(state) {
+    if (this.avatar) this.avatar.setState(state)
+    const isWorking = state === 'working'
+    for (const npc of this.passiveAvatars) {
+      npc.setWorkingTempo(isWorking)
+    }
+  }
+
+  triggerCelebration(durationSec = 1.65) {
+    if (this.avatar) this.avatar.triggerCelebration(durationSec)
+    for (const npc of this.passiveAvatars) {
+      npc.triggerSubtleNod()
+    }
+  }
+
+  setAvatarSpeed(multiplier) {
+    if (this.avatar) this.avatar.setSpeedMultiplier(multiplier)
+  }
+
+  update(delta, elapsed) {
+    if (this.avatar) this.avatar.update(delta, elapsed)
+    for (const npc of this.passiveAvatars) {
+      npc.update(delta, elapsed)
+    }
   }
 
   _animateState() {
@@ -185,5 +222,7 @@ export default class OfficeRoom {
   destroy() {
     if (this._hoverTween) this._hoverTween.pause()
     if (this._flashTween) this._flashTween.pause()
+    if (this.avatar) this.avatar.destroy()
+    for (const npc of this.passiveAvatars) npc.destroy()
   }
 }

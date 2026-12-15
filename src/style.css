@@ -314,6 +314,23 @@ body {
   box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 42%, transparent);
 }
 
+.room-badge.is-working {
+  background: rgba(20, 30, 54, 0.96);
+  border-color: var(--accent);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 62%, transparent);
+  animation: badgeWorkingPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes badgeWorkingPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+}
+
 .badge-icon {
   width: 24px;
   height: 24px;

@@ -32,6 +32,7 @@ export default class DataFlow extends EventEmitter {
     this._ambientTimer = 0
     this._isWorkflowRunning = false
     this._activeTweens = new Set()
+    this._activeTimers = new Set()
     this._headGeo = new THREE.SphereGeometry(0.11, 16, 16)
     this._haloGeo = new THREE.SphereGeometry(0.22, 12, 12)
     this._tailGeo = new THREE.SphereGeometry(0.075, 10, 10)
@@ -220,9 +221,32 @@ export default class DataFlow extends EventEmitter {
     })
   }
 
+  _delay(ms) {
+    return new Promise((resolve) => {
+      const id = setTimeout(() => {
+        this._activeTimers.delete(id)
+        resolve()
+      }, ms)
+      this._activeTimers.add(id)
+    })
+  }
+
+  _setRoomState(roomId, state) {
+    const room = this.roomsMap.get(roomId)
+    if (room) room.setAgentState(state)
+    this.trigger('agentState', { roomId, state })
+  }
+
+  _celebrateAll(durationSec = 1.7) {
+    for (const room of this.roomsMap.values()) {
+      room.triggerCelebration(durationSec)
+    }
+  }
+
   /**
-   * Runs a realistic chained multi-agent workflow through THE BRAIN and emits
-   * live activity events for the HUD feed.
+   * Runs a realistic chained multi-agent workflow through THE BRAIN,
+   * triggering each room's Hero Chibi active reaction + effects in sequence
+   * and a synchronized celebration when complete.
    */
   async runWorkflow(promptText = '') {
     if (this._isWorkflowRunning) return
@@ -240,28 +264,36 @@ export default class DataFlow extends EventEmitter {
       )
       await this.sendPacket('Orchestrator', 'from-brain', { duration: 760, color: '#00f0ff' })
 
+      this._setRoomState('Orchestrator', 'working')
       this._emitActivity(
         'Orchestrator',
         'Task Dispatch',
         `Orchestrator decomposing "${topic}" into specialist subtasks`,
         '#ff9338'
       )
+      await this._delay(1000)
+      this._setRoomState('Orchestrator', 'idle')
       await this.sendPacket('Orchestrator', 'to-brain', { duration: 720 })
 
       if (lower.includes('file') || lower.includes('folder') || lower.includes('sort')) {
         await this.sendPacket('Filesystem', 'from-brain', { duration: 820 })
+        this._setRoomState('Filesystem', 'working')
         this._emitActivity(
           'Filesystem',
           'Filesystem',
           'Classified local files offline via OpenVINO sandbox',
           '#00f0aa'
         )
+        await this._delay(1150)
+        this._setRoomState('Filesystem', 'idle')
         await this.sendPacket('Filesystem', 'to-brain', { duration: 800 })
       } else {
         await Promise.all([
           this.sendPacket('Research', 'from-brain', { duration: 840 }),
           this.sendPacket('Writing', 'from-brain', { duration: 920 }),
         ])
+        this._setRoomState('Research', 'working')
+        this._setRoomState('Writing', 'working')
         this._emitActivity(
           'Research',
           'Research',
@@ -274,7 +306,10 @@ export default class DataFlow extends EventEmitter {
           'Drafted structured brief and 3 social video scripts',
           '#ffc947'
         )
+        await this._delay(1250)
 
+        this._setRoomState('Research', 'idle')
+        this._setRoomState('Writing', 'idle')
         await Promise.all([
           this.sendPacket('Research', 'to-brain', { duration: 780 }),
           this.sendPacket('Writing', 'to-brain', { duration: 860 }),
@@ -284,6 +319,8 @@ export default class DataFlow extends EventEmitter {
           this.sendPacket('Creative', 'from-brain', { duration: 820 }),
           this.sendPacket('Social', 'from-brain', { duration: 940 }),
         ])
+        this._setRoomState('Creative', 'working')
+        this._setRoomState('Social', 'working')
         this._emitActivity(
           'Creative',
           'Creative',
@@ -296,19 +333,25 @@ export default class DataFlow extends EventEmitter {
           'Scheduled cross-platform posts (Shorts, Reels, TikTok)',
           '#fb4fa0'
         )
+        await this._delay(1250)
 
+        this._setRoomState('Creative', 'idle')
+        this._setRoomState('Social', 'idle')
         await Promise.all([
           this.sendPacket('Creative', 'to-brain', { duration: 780 }),
           this.sendPacket('Social', 'to-brain', { duration: 880 }),
         ])
 
         await this.sendPacket('Filesystem', 'from-brain', { duration: 760 })
+        this._setRoomState('Filesystem', 'working')
         this._emitActivity(
           'Filesystem',
           'Filesystem',
           'Archived project outputs & updated local vector index',
           '#00f0aa'
         )
+        await this._delay(1050)
+        this._setRoomState('Filesystem', 'idle')
         await this.sendPacket('Filesystem', 'to-brain', { duration: 740 })
       }
 
@@ -318,12 +361,16 @@ export default class DataFlow extends EventEmitter {
         `All outputs verified and synced to Shared Memory`,
         '#00f0aa'
       )
+      this._celebrateAll(1.7)
     } finally {
+      for (const cfg of ROOM_CONFIGS) {
+        this._setRoomState(cfg.id, 'idle')
+      }
       this._isWorkflowRunning = false
     }
   }
 
-  dispatchSingleAgent(roomId) {
+  async dispatchSingleAgent(roomId) {
     const cfg = ROOM_CONFIGS.find((r) => r.id === roomId)
     if (!cfg) return
     this._emitActivity(
@@ -332,9 +379,13 @@ export default class DataFlow extends EventEmitter {
       `Dispatching live subtask to ${cfg.name} (${cfg.role})`,
       cfg.color
     )
-    this.sendPacket(roomId, 'from-brain', { duration: 780 }).then(() =>
-      this.sendPacket(roomId, 'to-brain', { duration: 780 })
-    )
+    await this.sendPacket(roomId, 'from-brain', { duration: 780 })
+    this._setRoomState(roomId, 'working')
+    await this._delay(1250)
+    this._setRoomState(roomId, 'idle')
+    await this.sendPacket(roomId, 'to-brain', { duration: 780 })
+    const room = this.roomsMap.get(roomId)
+    if (room) room.triggerCelebration(1.3)
   }
 
   _emitActivity(agentId, title, message, color) {
@@ -374,6 +425,10 @@ export default class DataFlow extends EventEmitter {
       tween.pause()
     }
     this._activeTweens.clear()
+    for (const id of this._activeTimers) {
+      clearTimeout(id)
+    }
+    this._activeTimers.clear()
     this._headGeo.dispose()
     this._haloGeo.dispose()
     this._tailGeo.dispose()
