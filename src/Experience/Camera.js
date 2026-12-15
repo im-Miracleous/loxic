@@ -6,7 +6,40 @@ import EventEmitter from './Utils/EventEmitter.js'
 const DEFAULT_POSITION = new THREE.Vector3(29.0, 23.5, 24.0)
 const DEFAULT_TARGET = new THREE.Vector3(2.3, 0.4, -2.3)
 const FOCUS_OFFSET = new THREE.Vector3(11.5, 10.0, 11.5)
-const PAN_LIMIT = 14.5
+const MODE_PRESETS = {
+  office: {
+    pos: DEFAULT_POSITION,
+    target: DEFAULT_TARGET,
+    minDist: 12,
+    maxDist: 62,
+    maxPolar: Math.PI * 0.43,
+    panLimit: 14.5,
+  },
+  tasks: {
+    pos: new THREE.Vector3(23.0, 32.5, 23.0),
+    target: new THREE.Vector3(0.0, 0.2, -1.0),
+    minDist: 12,
+    maxDist: 64,
+    maxPolar: Math.PI * 0.43,
+    panLimit: 14.5,
+  },
+  calendar: {
+    pos: new THREE.Vector3(21.0, 27.0, 25.0),
+    target: new THREE.Vector3(0.0, 1.4, -0.5),
+    minDist: 12,
+    maxDist: 64,
+    maxPolar: Math.PI * 0.44,
+    panLimit: 14.5,
+  },
+  memory: {
+    pos: new THREE.Vector3(0.0, 5.8, 17.5),
+    target: new THREE.Vector3(0.0, 2.1, 0.0),
+    minDist: 7.5,
+    maxDist: 34,
+    maxPolar: Math.PI * 0.62,
+    panLimit: 9.0,
+  },
+}
 
 /**
  * Low-FOV perspective isometric camera with Orbit/Pan controls, keyboard panning,
@@ -21,6 +54,8 @@ export default class Camera extends EventEmitter {
     this.canvas = experience.canvas
 
     this.mode = 'orbit'
+    this.interactive = true
+    this._panLimit = MODE_PRESETS.office.panLimit
     this._activeTween = null
     this._pressedKeys = new Set()
     this._panVec = new THREE.Vector3()
@@ -68,6 +103,7 @@ export default class Camera extends EventEmitter {
 
   _bindKeyboard() {
     this._onKeyDown = (e) => {
+      if (!this.interactive) return
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return
       const key = e.key.toLowerCase()
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
@@ -109,6 +145,23 @@ export default class Camera extends EventEmitter {
   toggleControlMode() {
     this.setControlMode(this.mode === 'orbit' ? 'pan' : 'orbit')
     return this.mode
+  }
+
+  setInteractive(enabled) {
+    this.interactive = Boolean(enabled)
+    this.controls.enabled = this.interactive
+    if (!this.interactive) {
+      this._pressedKeys.clear()
+    }
+  }
+
+  setModePreset(mode, duration = 900) {
+    const preset = MODE_PRESETS[mode] || MODE_PRESETS.office
+    this.controls.minDistance = preset.minDist
+    this.controls.maxDistance = preset.maxDist
+    this.controls.maxPolarAngle = preset.maxPolar
+    this._panLimit = preset.panLimit
+    this._animateTo(preset.pos.clone(), preset.target.clone(), duration)
   }
 
   focusOn(targetPos, offset = FOCUS_OFFSET, duration = 850) {
@@ -201,9 +254,9 @@ export default class Camera extends EventEmitter {
 
   _clampPanBounds() {
     const t = this.controls.target
-    const clampedX = THREE.MathUtils.clamp(t.x, -PAN_LIMIT, PAN_LIMIT)
-    const clampedZ = THREE.MathUtils.clamp(t.z, -PAN_LIMIT, PAN_LIMIT)
-    const clampedY = THREE.MathUtils.clamp(t.y, 0, 3.5)
+    const clampedX = THREE.MathUtils.clamp(t.x, -this._panLimit, this._panLimit)
+    const clampedZ = THREE.MathUtils.clamp(t.z, -this._panLimit, this._panLimit)
+    const clampedY = THREE.MathUtils.clamp(t.y, 0, 5.5)
 
     const dx = clampedX - t.x
     const dy = clampedY - t.y

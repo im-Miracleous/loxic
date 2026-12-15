@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { animate } from 'animejs'
 import EventEmitter from '../Utils/EventEmitter.js'
 import Environment from './Environment.js'
 import BrainHub from './BrainHub.js'
@@ -26,6 +27,10 @@ export default class World extends EventEmitter {
 
     this.hoveredRoomId = null
     this.selectedRoomId = null
+    this.raycastEnabled = true
+    this._officeShellVisible = true
+    this._shellTween = null
+    this._shellEntries = []
     this._hitboxes = []
     this._raycaster = new THREE.Raycaster()
     this._pointer = new THREE.Vector2(-10, -10)
@@ -41,6 +46,15 @@ export default class World extends EventEmitter {
 
     this.modelRoot = gltf.scene
     this.scene.add(this.modelRoot)
+    this._shellEntries = this.modelRoot.children
+      .filter((child) => child.name !== 'Hub_Brain' && !child.isLight)
+      .map((child) => ({ obj: child, baseY: child.position.y }))
+    if (!this._officeShellVisible) {
+      for (const entry of this._shellEntries) {
+        entry.obj.position.y = entry.baseY - 5.5
+        entry.obj.visible = false
+      }
+    }
 
     this.environment.calibrateGltfLights(this.modelRoot)
     this._configureGround(this.modelRoot)
@@ -59,6 +73,7 @@ export default class World extends EventEmitter {
     }
 
     this.dataFlow = new DataFlow(this.experience, this.modelRoot, this.brainHub, this.rooms)
+    if (!this._officeShellVisible) this.dataFlow.packetGroup.visible = false
     this.dataFlow.on('activity', (event) => this.trigger('activity', event))
     this.dataFlow.on('agentState', (event) => this.trigger('agentState', event))
 
@@ -133,6 +148,7 @@ export default class World extends EventEmitter {
 
   _bindPointerEvents() {
     this._onPointerMove = (event) => {
+      if (!this.raycastEnabled) return
       const rect = this.canvas.getBoundingClientRect()
       this._pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
       this._pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
@@ -140,11 +156,13 @@ export default class World extends EventEmitter {
     }
 
     this._onPointerDown = (event) => {
+      if (!this.raycastEnabled) return
       this._pointerDownPos.x = event.clientX
       this._pointerDownPos.y = event.clientY
     }
 
     this._onPointerUp = (event) => {
+      if (!this.raycastEnabled) return
       const dist = Math.hypot(
         event.clientX - this._pointerDownPos.x,
         event.clientY - this._pointerDownPos.y
@@ -230,7 +248,56 @@ export default class World extends EventEmitter {
     if (this.dataFlow) this.dataFlow.update(delta)
   }
 
+  setRaycastEnabled(enabled) {
+    this.raycastEnabled = Boolean(enabled)
+    if (!this.raycastEnabled && this.hoveredRoomId) {
+      if (this.hoveredRoomId === 'Brain' && this.brainHub) {
+        this.brainHub.setHovered(false)
+      } else if (this.rooms.has(this.hoveredRoomId)) {
+        this.rooms.get(this.hoveredRoomId).setHovered(false)
+      }
+      this.hoveredRoomId = null
+      this.trigger('hover', null)
+    }
+  }
+
+  /**
+   * Smoothly lowers/hides surrounding office rooms while keeping Hub_Brain active (used by /memory).
+   */
+  setOfficeShellVisible(visible, duration = 680) {
+    if (this._officeShellVisible === visible) return
+    this._officeShellVisible = visible
+    if (!this._shellEntries.length) return
+    if (this._shellTween) this._shellTween.pause()
+
+    if (visible) {
+      for (const entry of this._shellEntries) entry.obj.visible = true
+      if (this.dataFlow) this.dataFlow.packetGroup.visible = true
+    }
+
+    const state = { t: visible ? 1 : 0 }
+    this._shellTween = animate(state, {
+      t: visible ? 0 : 1,
+      duration,
+      ease: 'outExpo',
+      onUpdate: () => {
+        const yShift = -5.5 * state.t
+        for (const entry of this._shellEntries) {
+          entry.obj.position.y = entry.baseY + yShift
+        }
+      },
+      onComplete: () => {
+        if (!visible) {
+          for (const entry of this._shellEntries) entry.obj.visible = false
+          if (this.dataFlow) this.dataFlow.packetGroup.visible = false
+        }
+        this._shellTween = null
+      },
+    })
+  }
+
   destroy() {
+    if (this._shellTween) this._shellTween.pause()
     if (this._onPointerMove) {
       this.canvas.removeEventListener('pointermove', this._onPointerMove)
       this.canvas.removeEventListener('pointerdown', this._onPointerDown)
